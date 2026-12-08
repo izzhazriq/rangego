@@ -332,7 +332,7 @@ export default function Book() {
         style={{
           position: 'absolute', left: 0, right: 0, bottom: tabBar,
           paddingHorizontal: Space.lg, paddingVertical: Space.md,
-          backgroundColor: 'rgba(12,12,14,0.96)', borderTopWidth: 1, borderTopColor: Colors.border,
+          backgroundColor: '#0C0C0E', borderTopWidth: 1, borderTopColor: Colors.border,
           flexDirection: 'row', alignItems: 'center',
         }}
       >
@@ -340,7 +340,7 @@ export default function Book() {
           <Text style={[styles.muted, { fontSize: 12 }]}>{price ? formatSlot(startHour!, duration) : 'Total'}</Text>
           <Text style={[styles.h3, { fontSize: 19, color: price ? Colors.text : Colors.textTertiary }]}>{price ? formatMYR(price.total) : '—'}</Text>
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: '#0C0C0E', borderRadius: Radius.md }}>
           <Button
             title={editing ? 'Save Changes' : price ? `Confirm Booking · ${formatMYR(price.total)}` : 'Pick a time'}
             onPress={submit}

@@ -84,7 +84,8 @@ RangeGo/
 ├── constants/
 │   └── Colors.ts
 ├── data/
-│   ├── sample.ts            (Ranges with prices, sources, hours and photos)
+│   ├── sample.ts            (Ranges with prices, sources, hours and photo credits)
+│   ├── rangePhotos.ts       (Bundled range photos)
 │   └── tips.ts              (Tips & tricks content and video links)
 ├── lib/
 │   ├── api.ts               (Data layer: Supabase or demo storage)
@@ -164,11 +165,11 @@ update public.profiles set role = 'admin' where email = 'you@example.com';
 | Saujana Golf Academy | RM 20 / 100 balls | Estimate (only an old forum report found) | RM 24 / 30 |
 | Horizon Hills, Johor | RM 15 / 100 balls | Estimate (no published price) | RM 18 / 23 |
 | Bukit Jalil G&CR | RM 12 / 100 balls | [KL range directory](https://deemples.com/blog/driving-ranges-in-kuala-lumpur) | RM 14 / 18 |
-| Penang Golf Club | RM 8.65 / bucket | [Club website](https://penanggolfclub.com.my/golf/) | RM 21 / 26 |
+| Penang Golf Club | RM 17.30 / 100 balls | [Club website](https://penanggolfclub.com.my/golf/driving-golf/) | RM 21 / 26 |
 
 Prices found online can be out of date. The app labels each price as **published** or **estimated** and links to its source.
 
-Photos come from Wikimedia Commons and load at runtime. TPC KL, Saujana and Bukit Jalil use photos of the place or its area. Tropicana, Horizon Hills and Penang have no free photo of their own, so they use a generic driving range photo marked **Illustrative**. Credits show on each range page. If a photo cannot load, a gradient shows instead.
+Photos are bundled in `assets/ranges/`, so they show offline. Tropicana, Horizon Hills and Penang use photos from the clubs' own websites; these belong to the clubs, so replace them before publishing the app. TPC KL (clubhouse) and Saujana (entrance) use Wikimedia Commons photos. Bukit Jalil has no free photo, so it uses a generic driving range photo marked **Illustrative**. Credits show on each range page.
 
 ## 💰 Pricing Model
 

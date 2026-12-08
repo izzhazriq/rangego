@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gradients } from '@/constants/Colors';
+import { RANGE_PHOTOS } from '@/data/rangePhotos';
 import type { DrivingRange } from '@/types';
 
 /**
@@ -16,7 +17,9 @@ export function RangePhoto({ range, style, fade = true, children }: {
   fade?: boolean;
   children?: React.ReactNode;
 }) {
-  const [failed, setFailed] = useState(!range.image_url);
+  const local = RANGE_PHOTOS[range.short_name];
+  const source = local ?? (range.image_url ? { uri: range.image_url } : null);
+  const [failed, setFailed] = useState(!source);
   return (
     <View style={[{ overflow: 'hidden' }, style]}>
       <LinearGradient colors={[range.image_color, '#050505']} style={StyleSheet.absoluteFill}>
@@ -24,9 +27,9 @@ export function RangePhoto({ range, style, fade = true, children }: {
           <Ionicons name="golf" size={44} color="rgba(255,255,255,0.35)" />
         </View>
       </LinearGradient>
-      {!failed && range.image_url ? (
+      {!failed && source ? (
         <Image
-          source={{ uri: range.image_url }}
+          source={source}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={300}

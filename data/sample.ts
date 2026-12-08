@@ -8,8 +8,11 @@ import type { AddOn, Bay, BayType, DrivingRange } from '@/types';
 //   a golfer hits about 120 balls an hour, so
 //   non-peak hourly rate = price per ball x 120, rounded to RM 1
 //   peak (5 PM onward)   = non-peak x 1.25, rounded to RM 1
-// Photos are from Wikimedia Commons. Ranges without a free photo of their own
-// use a generic driving range photo, marked as illustrative.
+// Photos are bundled in assets/ranges (see data/rangePhotos.ts). Tropicana,
+// Horizon Hills and Penang use photos from the clubs' own websites. TPC KL and
+// Saujana use Wikimedia Commons photos of the clubhouse and entrance. Bukit
+// Jalil has no free photo, so it uses a generic range photo marked illustrative.
+// Club photos belong to the clubs: replace them before publishing the app.
 
 const commons = (file: string, width = 1280) =>
   `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
@@ -21,9 +24,6 @@ const F = {
   tpc: 'KLGCC - panoramio.jpg',
   skyRange: 'Sky Range elevated golf driving range.jpg',
   saujana: 'Saujanaentrance.jpg',
-  riverwalk: 'Riverwalk Golf Club Driving range.jpg',
-  bukitJalil: 'Bukit Jalil, 57000 Kuala Lumpur, Federal Territory of Kuala Lumpur, Malaysia - panoramio.jpg',
-  manston: 'Driving range at Manston golf course - geograph.org.uk - 723320.jpg',
 };
 
 export const SAMPLE_RANGES: DrivingRange[] = [
@@ -42,7 +42,7 @@ export const SAMPLE_RANGES: DrivingRange[] = [
     opening_hours: every([7, 22]), hours_note: 'Daily 6:30 AM – 10 PM',
     amenities: ['78 Bays', 'Three Storeys', 'Floodlights', 'Cashless Balls', 'Pro Shop', 'Café'],
     rating: 4.8, is_featured: true, image_color: '#0B3D2E',
-    image_url: commons(F.tpc), image_credit: 'KLGCC (Panoramio) · Wikimedia Commons', image_page: commonsPage(F.tpc),
+    image_url: commons(F.tpc), image_credit: 'Clubhouse · 龍崎 (Panoramio) · Wikimedia Commons', image_page: commonsPage(F.tpc),
     image_is_illustrative: false, maps_query: 'TPC Kuala Lumpur driving range',
   },
   {
@@ -60,8 +60,9 @@ export const SAMPLE_RANGES: DrivingRange[] = [
     hours_note: 'Tue–Sun 9 AM – 10 PM · Mon 2 PM – 10 PM',
     amenities: ['Covered Bays', 'Floodlights', 'Club Rental', 'Putting Green'],
     rating: 4.6, is_featured: true, image_color: '#123B52',
-    image_url: commons(F.skyRange), image_credit: 'Illustrative photo · Kbseah · Wikimedia Commons', image_page: commonsPage(F.skyRange),
-    image_is_illustrative: true, maps_query: 'Tropicana GCC Driving Range Petaling Jaya',
+    image_url: 'https://tropicanagolf.com/dist/frontend/images/directory/driving-range.png',
+    image_credit: '© Tropicana Golf & Country Resort', image_page: 'https://tropicanagolf.com/directory',
+    image_is_illustrative: false, maps_query: 'Tropicana GCC Driving Range Petaling Jaya',
   },
   {
     id: 'r3',
@@ -94,8 +95,9 @@ export const SAMPLE_RANGES: DrivingRange[] = [
     opening_hours: every([7, 20]), hours_note: 'Daily 6:30 AM – 8 PM',
     amenities: ['Open-air Range', 'Grass Tees', 'Clubhouse', 'Parking'],
     rating: 4.5, is_featured: false, image_color: '#2B1640',
-    image_url: commons(F.riverwalk), image_credit: 'Illustrative photo · Bernard Gagnon · Wikimedia Commons', image_page: commonsPage(F.riverwalk),
-    image_is_illustrative: true, maps_query: 'Horizon Hills Golf and Country Club Iskandar Puteri',
+    image_url: 'https://hhgcc.com.my/wp-content/uploads/2022/02/golf-slider-min.jpg',
+    image_credit: '© Horizon Hills Golf & Country Club', image_page: 'https://hhgcc.com.my/',
+    image_is_illustrative: false, maps_query: 'Horizon Hills Golf and Country Club Iskandar Puteri',
   },
   {
     id: 'r5',
@@ -112,8 +114,8 @@ export const SAMPLE_RANGES: DrivingRange[] = [
     hours_note: 'Mon–Fri 2 PM – 10 PM · Weekends 10 AM – 10 PM',
     amenities: ['Covered Bays', 'Floodlights', 'Pro Shop', 'Parking'],
     rating: 4.4, is_featured: false, image_color: '#40121C',
-    image_url: commons(F.bukitJalil), image_credit: 'irenja (Panoramio) · CC BY 3.0 · Wikimedia Commons', image_page: commonsPage(F.bukitJalil),
-    image_is_illustrative: false, maps_query: 'Bukit Jalil Golf and Country Resort',
+    image_url: commons(F.skyRange), image_credit: 'Illustrative photo · Kbseah · Wikimedia Commons', image_page: commonsPage(F.skyRange),
+    image_is_illustrative: true, maps_query: 'Bukit Jalil Golf and Country Resort',
   },
   {
     id: 'r6',
@@ -121,16 +123,18 @@ export const SAMPLE_RANGES: DrivingRange[] = [
     short_name: 'Penang GC',
     location: 'Bukit Jambul, Bayan Lepas',
     state: 'Penang',
-    description: 'Daytime range at the Bukit Jambul club, a short drive from Penang airport.',
-    bucket_price: 8.65, bucket_balls: null, non_peak_price: 21, peak_price: 26,
+    description: 'Two-deck range at the Bukit Jambul club, open late, a short drive from Penang airport.',
+    bucket_price: 17.3, bucket_balls: 100, non_peak_price: 21, peak_price: 26,
     price_source: 'published',
-    price_note: 'From RM 8.65 per bucket, normal rate (club website). Bucket size not stated; hourly rate assumes 50 balls.',
-    source_url: 'https://penanggolfclub.com.my/golf/',
-    opening_hours: every([7, 18]), hours_note: 'Daily 7 AM – 6:30 PM',
+    price_note: 'Non-members RM 17.30 for 100 balls, RM 8.65 for 50 (club website, incl. SST).',
+    source_url: 'https://penanggolfclub.com.my/golf/driving-golf/',
+    opening_hours: [[7, 22], [10, 22], [7, 22], [7, 22], [7, 22], [7, 22], [7, 22]],
+    hours_note: 'Mon 10 AM – 11 PM · Tue–Sun 7 AM – 11 PM (bookable until 10 PM)',
     amenities: ['Grass Range', 'Club Rental', 'Clubhouse'],
     rating: 4.5, is_featured: false, image_color: '#103A3A',
-    image_url: commons(F.manston), image_credit: 'Illustrative photo · geograph.org.uk · CC BY-SA 2.0', image_page: commonsPage(F.manston),
-    image_is_illustrative: true, maps_query: 'Penang Golf Club Bukit Jambul',
+    image_url: 'https://penanggolfclub.com.my/wp-content/uploads/2024/07/PGC-Driving-Range-227-2560-x-1707-px-1024x683.png',
+    image_credit: '© Penang Golf Club', image_page: 'https://penanggolfclub.com.my/',
+    image_is_illustrative: false, maps_query: 'Penang Golf Club Bukit Jambul',
   },
 ];
 

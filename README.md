@@ -56,21 +56,27 @@ RangeGo/
 │   │   ├── login.tsx
 │   │   └── signup.tsx
 │   ├── (tabs)/
-│   │   ├── _layout.tsx
-│   │   ├── index.tsx (Explore/Home)
-│   │   ├── bays.tsx (Booking)
-│   │   ├── bookings.tsx (My Bookings)
+│   │   ├── _layout.tsx      (blurred tab bar)
+│   │   ├── index.tsx        (Explore: search, state filter, promotions)
+│   │   ├── bays.tsx         (Book and reschedule flow)
+│   │   ├── bookings.tsx     (My Bookings: upcoming, past and cancelled)
 │   │   └── profile.tsx
 │   ├── booking/
-│   │   └── [id].tsx (Booking Detail)
+│   │   └── [id].tsx         (Booking detail, QR code, reschedule, cancel)
 │   ├── range/
-│   │   └── [id].tsx (Range Detail)
-│   └── _layout.tsx (Root Layout)
+│   │   └── [id].tsx         (Range detail, amenities, hourly rates)
+│   └── _layout.tsx          (Root layout and sign-in redirect)
+├── components/              (UI kit, range card, auth header)
 ├── constants/
 │   └── Colors.ts
+├── data/
+│   └── sample.ts            (Demo-mode ranges, bays, add-ons)
 ├── lib/
-│   ├── supabase.ts
-│   └── AuthContext.tsx
+│   ├── api.ts               (Data layer: Supabase or demo storage)
+│   ├── AuthContext.tsx
+│   ├── pricing.ts           (Peak / non-peak pricing)
+│   ├── storage.ts           (SecureStore with AsyncStorage fallback)
+│   └── supabase.ts
 ├── supabase/
 │   └── schema.sql
 ├── types/
@@ -98,44 +104,39 @@ RangeGo/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js (v16 or higher)
-- npm or yarn
-- Expo CLI
-- Expo Go app on your mobile device
+- Node.js 20 or newer
+- The Expo Go app (SDK 57) on your phone, or an Android/iOS simulator
 
-### Installation
+### Run it in demo mode (no backend)
 
-1. Clone the repository:
 ```bash
-git clone <repository-url>
-cd RangeGo
-```
-
-2. Install dependencies:
-```bash
+git clone https://github.com/izzhazriq/rangego.git
+cd rangego
 npm install
-```
-
-3. Set up Supabase:
-   - Create a new Supabase project at https://supabase.com
-   - Run the SQL schema from `supabase/schema.sql` in the Supabase SQL Editor
-   - Copy your project URL and anon key
-
-4. Configure environment variables:
-   Create a `.env` file in the root directory:
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-```
-
-5. Update `lib/supabase.ts` with your credentials (if not using env vars)
-
-6. Start the development server:
-```bash
 npm start
 ```
 
-7. Scan the QR code with Expo Go app on your mobile device
+Scan the QR code with Expo Go. With no Supabase settings the app runs in **demo mode**: it uses the bundled sample ranges, any email with a 6+ character password signs in, and bookings are saved on the device. Some time slots show as taken to imitate other customers.
+
+### Connect Supabase
+
+1. Create a project at https://supabase.com.
+2. Open the SQL Editor and run `supabase/schema.sql`. It creates the tables, security rules and sample data.
+3. Copy `.env.example` to `.env` and fill in the values from Project Settings → API:
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+   ```
+4. Restart with `npx expo start --clear`.
+
+To make someone an admin, run in the SQL Editor:
+```sql
+update public.profiles set role = 'admin' where email = 'you@example.com';
+```
+
+### Useful scripts
+- `npm run typecheck`: TypeScript check
+- `npm run export:web`: build the web version into `dist/`
 
 ## 📱 Sample Data
 
@@ -170,11 +171,13 @@ The database schema includes sample Malaysian driving ranges:
 
 ## 🔐 Security Features
 
-- Supabase Auth for secure authentication
-- Row Level Security (RLS) on all tables
-- Secure token storage with Expo SecureStore
-- Fallback to AsyncStorage if SecureStore unavailable
-- Automatic token refresh
+- Supabase Auth for sign-up, sign-in and automatic token refresh
+- Row Level Security on every table
+- Users cannot change their own role, mark bookings completed, or reopen cancelled bookings
+- The database calculates every booking price, so the app cannot send a different total
+- A database constraint stops two active bookings from overlapping on the same bay
+- Taken time slots are shown without revealing who booked them
+- Session tokens are stored with Expo SecureStore, with an AsyncStorage fallback on web
 
 ## 📄 License
 

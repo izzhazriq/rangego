@@ -21,30 +21,41 @@ A premium Apple-inspired mobile application for booking driving range bays in Ma
 - QR code confirmation for bookings
 
 ### Navigation & UX
-- Bottom Tab Navigation with 4 main sections:
-  1. **Explore / Home:** Featured ranges, search, promotions
-  2. **Book:** Interactive bay selection & booking flow
-  3. **My Bookings:** Active & past reservations with QR codes
-  4. **Profile:** Account details, settings, and logout
+- Bottom Tab Navigation with 5 main sections:
+  1. **Explore / Home:** Your next session, featured ranges with photos, search, offers, tips
+  2. **Book:** Six numbered steps with a sticky total bar, using each range's own opening hours
+  3. **Tips:** Tips & tricks for golfers, with diagrams and YouTube lessons
+  4. **My Bookings:** Active & past reservations with QR codes
+  5. **Profile:** Account details, settings, and logout
+- Range pages show a photo, today's hours, the weekly timetable, the walk-in ball price (with its source), and directions in Maps
+- Booking passes have Directions and Share buttons
+- Haptic feedback on iOS and Android
+
+### Tips & Tricks
+Eight short guides: grip, setup and ball position, the swing, iron contact, the driver, a 45-minute range session plan, range etiquette, and reading TrackMan data. Each guide has steps, a drill, an original diagram (`components/TipIllustration.tsx`), and links to free YouTube lessons. Videos open in the in-app browser.
 
 ## 🎨 Design System
 
 ### Apple Human Interface Guidelines Aesthetic
-- **Dark Theme Base:** #000000 / #1C1C1E
-- **Accent Color:** Neon Emerald Green (#00E676)
-- **Glassmorphism:** Blur effects on tab bar and overlays
-- **Typography:** Clean hierarchy with rounded corners
-- **Borders:** Subtle rgba(255,255,255,0.1) borders
+- **Dark Theme Base:** #000000 with raised surfaces #111113 / #1C1C1F
+- **Accent:** Emerald gradient (#3BF5A6 to #00B884) for actions
+- **Luxury touch:** Champagne gold gradient (#F7E6A8 to #D2A148) for peak hours, premium bays and highlights
+- **Glassmorphism:** Blur effects on the tab bar and sticky bars
+- **Typography:** iOS type scale (34 pt large titles, 22 pt section titles)
+- **Tokens:** `constants/Colors.ts` holds colours, gradients, radii, spacing and type
 
 ## 🛠️ Tech Stack
 
-- **Framework:** React Native with Expo (SDK 57)
+- **Framework:** React Native with Expo (SDK 58)
 - **Navigation:** Expo Router (file-based routing)
 - **Backend:** Supabase (PostgreSQL, Auth, Row Level Security)
 - **Storage:** Expo SecureStore + AsyncStorage
 - **Icons:** @expo/vector-icons (Ionicons)
 - **Gradients:** expo-linear-gradient
 - **Blur Effects:** expo-blur
+- **Images:** expo-image (remote photos with a gradient fallback)
+- **Haptics / browser:** expo-haptics, expo-web-browser
+- **Diagrams:** react-native-svg
 
 ## 📁 Project Structure
 
@@ -56,21 +67,32 @@ RangeGo/
 │   │   ├── login.tsx
 │   │   └── signup.tsx
 │   ├── (tabs)/
-│   │   ├── _layout.tsx
-│   │   ├── index.tsx (Explore/Home)
-│   │   ├── bays.tsx (Booking)
-│   │   ├── bookings.tsx (My Bookings)
+│   │   ├── _layout.tsx      (blurred tab bar)
+│   │   ├── index.tsx        (Explore: search, state filter, promotions)
+│   │   ├── bays.tsx         (Book and reschedule flow)
+│   │   ├── tips.tsx         (Tips & tricks list)
+│   │   ├── bookings.tsx     (My Bookings: upcoming, past and cancelled)
 │   │   └── profile.tsx
 │   ├── booking/
-│   │   └── [id].tsx (Booking Detail)
+│   │   └── [id].tsx         (Booking detail, QR code, reschedule, cancel)
 │   ├── range/
-│   │   └── [id].tsx (Range Detail)
-│   └── _layout.tsx (Root Layout)
+│   │   └── [id].tsx         (Range detail, prices with source, hours, maps)
+│   ├── tips/
+│   │   └── [id].tsx         (One tip: steps, drill, videos)
+│   └── _layout.tsx          (Root layout and sign-in redirect)
+├── components/              (UI kit, range photo and cards, tip diagrams, video cards)
 ├── constants/
 │   └── Colors.ts
+├── data/
+│   ├── sample.ts            (Ranges with prices, sources, hours and photo credits)
+│   ├── rangePhotos.ts       (Bundled range photos)
+│   └── tips.ts              (Tips & tricks content and video links)
 ├── lib/
-│   ├── supabase.ts
-│   └── AuthContext.tsx
+│   ├── api.ts               (Data layer: Supabase or demo storage)
+│   ├── AuthContext.tsx
+│   ├── pricing.ts           (Peak / non-peak pricing)
+│   ├── storage.ts           (SecureStore with AsyncStorage fallback)
+│   └── supabase.ts
 ├── supabase/
 │   └── schema.sql
 ├── types/
@@ -84,7 +106,7 @@ RangeGo/
 
 ### Tables
 1. **profiles** - User profiles (id, full_name, phone, email, role, handicap_level)
-2. **driving_ranges** - Range information (name, location, state, pricing, amenities)
+2. **driving_ranges** - Range information (name, location, prices with source, opening hours, photo, amenities)
 3. **bays** - Individual bays (bay_number, bay_type, is_trackman, status)
 4. **bookings** - User bookings (date, time, price, status, qr_code)
 5. **add_ons** - Optional add-ons (name, price, category)
@@ -98,66 +120,67 @@ RangeGo/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js (v16 or higher)
-- npm or yarn
-- Expo CLI
-- Expo Go app on your mobile device
+- Node.js 20 or newer
+- The Expo Go app (SDK 58) on your phone, or an Android/iOS simulator
 
-### Installation
+### Run it in demo mode (no backend)
 
-1. Clone the repository:
 ```bash
-git clone <repository-url>
-cd RangeGo
-```
-
-2. Install dependencies:
-```bash
+git clone https://github.com/izzhazriq/rangego.git
+cd rangego
 npm install
-```
-
-3. Set up Supabase:
-   - Create a new Supabase project at https://supabase.com
-   - Run the SQL schema from `supabase/schema.sql` in the Supabase SQL Editor
-   - Copy your project URL and anon key
-
-4. Configure environment variables:
-   Create a `.env` file in the root directory:
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-```
-
-5. Update `lib/supabase.ts` with your credentials (if not using env vars)
-
-6. Start the development server:
-```bash
 npm start
 ```
 
-7. Scan the QR code with Expo Go app on your mobile device
+Scan the QR code with Expo Go. With no Supabase settings the app runs in **demo mode**: it uses the bundled sample ranges, any email with a 6+ character password signs in, and bookings are saved on the device. Some time slots show as taken to imitate other customers.
+
+### Connect Supabase
+
+1. Create a project at https://supabase.com.
+2. Open the SQL Editor and run `supabase/schema.sql`. It creates the tables, security rules and sample data.
+3. Copy `.env.example` to `.env` and fill in the values from Project Settings → API:
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+   ```
+4. Restart with `npx expo start --clear`.
+
+To make someone an admin, run in the SQL Editor:
+```sql
+update public.profiles set role = 'admin' where email = 'you@example.com';
+```
+
+### Useful scripts
+- `npm run typecheck`: TypeScript check
+- `npm run export:web`: build the web version into `dist/`
 
 ## 📱 Sample Data
 
-The database schema includes sample Malaysian driving ranges:
-- KLGCC Golf Range (Kuala Lumpur)
-- Tropicana Golf Range (Selangor)
-- Saujana Golf Range (Selangor)
-- Horizon Hills Golf Range (Johor)
-- Bukit Jalil Golf Range (Kuala Lumpur)
-- Penang Golf Range (Penang)
+`data/sample.ts` holds six real Malaysian ranges. `supabase/schema.sql` seeds the same rows.
+
+| Range | Walk-in balls | Source | Bay rate (off-peak / peak) |
+|---|---|---|---|
+| TPC Kuala Lumpur (former KLGCC) | RM 60 / 240 balls | [TPC press release, 2019](https://tpc.com/press-releases/tpc-kuala-lumpurs-cashless-driving-range-reopens/) | RM 30 / 38 |
+| Tropicana GCC, Petaling Jaya | RM 18 / 100 balls | [Range guide](https://myweekendplan.asia/top-best-golf-driving-ranges-in-kl-selangor/) | RM 22 / 28 |
+| Saujana Golf Academy | RM 20 / 100 balls | Estimate (only an old forum report found) | RM 24 / 30 |
+| Horizon Hills, Johor | RM 15 / 100 balls | Estimate (no published price) | RM 18 / 23 |
+| Bukit Jalil G&CR | RM 12 / 100 balls | [KL range directory](https://deemples.com/blog/driving-ranges-in-kuala-lumpur) | RM 14 / 18 |
+| Penang Golf Club | RM 17.30 / 100 balls | [Club website](https://penanggolfclub.com.my/golf/driving-golf/) | RM 21 / 26 |
+
+Prices found online can be out of date. The app labels each price as **published** or **estimated** and links to its source.
+
+Photos are bundled in `assets/ranges/`, so they show offline. Tropicana, Horizon Hills and Penang use photos from the clubs' own websites; these belong to the clubs, so replace them before publishing the app. TPC KL (clubhouse) and Saujana (entrance) use Wikimedia Commons photos. Bukit Jalil has no free photo, so it uses a generic driving range photo marked **Illustrative**. Credits show on each range page.
 
 ## 💰 Pricing Model
 
-### Non-Peak Hours (7:00 AM - 5:00 PM)
-- Standard Bay: RM 40-65/hour
-- TrackMan Bay: RM 60-97.50/hour (1.5x multiplier)
-- Premium Bay: RM 80-130/hour (2x multiplier)
+Malaysian ranges sell balls by the bucket. RangeGo turns that into an hourly bay rate:
 
-### Peak Hours (5:00 PM - 10:00 PM)
-- Standard Bay: RM 70-100/hour
-- TrackMan Bay: RM 105-150/hour (1.5x multiplier)
-- Premium Bay: RM 140-200/hour (2x multiplier)
+- **Off-peak hourly rate** = price per ball × 120 balls (about one hour of practice), rounded to RM 1
+- **Peak (5 PM onward)** = off-peak × 1.25, rounded to RM 1
+- **TrackMan bay** = 1.5 × the standard rate
+- **Premium bay** = 2 × the standard rate
+
+Bookings must fit inside the range's opening hours for that day. The database checks this and calculates the price itself.
 
 ### Add-ons
 - Club Rental Set: RM 30
@@ -170,11 +193,13 @@ The database schema includes sample Malaysian driving ranges:
 
 ## 🔐 Security Features
 
-- Supabase Auth for secure authentication
-- Row Level Security (RLS) on all tables
-- Secure token storage with Expo SecureStore
-- Fallback to AsyncStorage if SecureStore unavailable
-- Automatic token refresh
+- Supabase Auth for sign-up, sign-in and automatic token refresh
+- Row Level Security on every table
+- Users cannot change their own role, mark bookings completed, or reopen cancelled bookings
+- The database calculates every booking price, so the app cannot send a different total
+- A database constraint stops two active bookings from overlapping on the same bay
+- Taken time slots are shown without revealing who booked them
+- Session tokens are stored with Expo SecureStore, with an AsyncStorage fallback on web
 
 ## 📄 License
 

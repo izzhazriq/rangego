@@ -38,7 +38,7 @@ A premium Apple-inspired mobile application for booking driving range bays in Ma
 
 ## 🛠️ Tech Stack
 
-- **Framework:** React Native with Expo (SDK 57)
+- **Framework:** React Native with Expo (SDK 58)
 - **Navigation:** Expo Router (file-based routing)
 - **Backend:** Supabase (PostgreSQL, Auth, Row Level Security)
 - **Storage:** Expo SecureStore + AsyncStorage
@@ -105,7 +105,7 @@ RangeGo/
 
 ### Prerequisites
 - Node.js 20 or newer
-- The Expo Go app (SDK 57) on your phone, or an Android/iOS simulator
+- The Expo Go app (SDK 58) on your phone, or an Android/iOS simulator
 
 ### Run it in demo mode (no backend)
 

@@ -11,18 +11,33 @@ export interface Profile {
   handicap_level: string;
 }
 
+export type PriceSource = 'published' | 'estimated';
+
 export interface DrivingRange {
   id: string;
   name: string;
+  short_name: string;
   location: string;
   state: string;
   description: string;
   non_peak_price: number; // MYR per hour, standard bay
   peak_price: number; // MYR per hour, standard bay
+  bucket_price: number; // MYR, walk-in price at the range
+  bucket_balls: number | null; // balls per bucket, null when not stated
+  price_source: PriceSource;
+  price_note: string; // where the bucket price comes from
+  source_url: string | null;
+  opening_hours: [number, number][]; // index 0 = Sunday ... 6 = Saturday; [open, close] in whole hours
+  hours_note: string;
   amenities: string[];
   rating: number;
   is_featured: boolean;
   image_color: string;
+  image_url: string | null;
+  image_credit: string;
+  image_page: string | null; // Wikimedia Commons file page (licence + author)
+  image_is_illustrative: boolean;
+  maps_query: string;
 }
 
 export interface Bay {

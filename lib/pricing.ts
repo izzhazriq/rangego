@@ -1,7 +1,9 @@
 import type { AddOn, BayType, DrivingRange } from '@/types';
 
-export const OPEN_HOUR = 7; // 7:00 AM
-export const CLOSE_HOUR = 22; // 10:00 PM
+import { parseISODate } from './dates';
+
+export const OPEN_HOUR = 7; // earliest start across all ranges
+export const CLOSE_HOUR = 22; // latest finish across all ranges
 export const PEAK_START = 17; // 5:00 PM
 export const MAX_DURATION = 3;
 export const MAX_PLAYERS = 4;
@@ -17,6 +19,17 @@ export const BAY_LABEL: Record<BayType, string> = {
   trackman: 'TrackMan',
   premium: 'Premium',
 };
+
+/** Opening hours [open, close) for a range on a given YYYY-MM-DD date. */
+export function hoursFor(range: DrivingRange, date: string): [number, number] {
+  const day = parseISODate(date).getDay();
+  return range.opening_hours?.[day] ?? [OPEN_HOUR, CLOSE_HOUR];
+}
+
+/** Price per ball, or null when the bucket size is not published. */
+export function pricePerBall(range: DrivingRange): number | null {
+  return range.bucket_balls ? range.bucket_price / range.bucket_balls : null;
+}
 
 export const isPeakHour = (hour: number) => hour >= PEAK_START;
 
@@ -56,7 +69,7 @@ export function calculatePrice(
   };
 }
 
-export const formatMYR = (n: number) => `RM ${n.toFixed(n % 1 === 0 ? 0 : 2)}`;
+export const formatMYR = (n: number) => `RM ${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
 export function formatHour(hour: number): string {
   const h = hour % 12 === 0 ? 12 : hour % 12;

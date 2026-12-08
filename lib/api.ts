@@ -3,7 +3,7 @@ import { SAMPLE_ADD_ONS, SAMPLE_BAYS, SAMPLE_RANGES } from '@/data/sample';
 import type {
   AddOn, Bay, Booking, BookingInput, BookingWithDetails, DrivingRange, Profile, Slot,
 } from '@/types';
-import { calculatePrice, CLOSE_HOUR, OPEN_HOUR, overlaps } from './pricing';
+import { calculatePrice, CLOSE_HOUR, hoursFor, OPEN_HOUR, overlaps } from './pricing';
 import { isDemoMode, supabase } from './supabase';
 
 // One data layer, two backends: Supabase when configured, otherwise
@@ -117,8 +117,11 @@ async function priceFor(input: BookingInput): Promise<number> {
 }
 
 async function assertSlotFree(input: BookingInput, excludeId?: string) {
-  if (input.start_hour < OPEN_HOUR || input.start_hour + input.duration_hours > CLOSE_HOUR) {
-    throw new Error('The range is open from 7 AM to 10 PM.');
+  const range = await getRange(input.range_id);
+  if (!range) throw new Error('Range not found.');
+  const [open, close] = hoursFor(range, input.booking_date);
+  if (input.start_hour < open || input.start_hour + input.duration_hours > close) {
+    throw new Error(`Outside opening hours. ${range.short_name}: ${range.hours_note}.`);
   }
   const taken = await getTakenSlots(input.bay_id, input.booking_date, excludeId);
   if (overlaps(input.start_hour, input.duration_hours, taken)) {

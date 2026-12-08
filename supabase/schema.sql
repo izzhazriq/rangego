@@ -18,15 +18,32 @@ create table public.profiles (
 create table public.driving_ranges (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  short_name text not null,
   location text not null,
   state text not null,
   description text not null default '',
+  -- Walk-in ball price as published by the range (or estimated, see price_source).
+  bucket_price numeric(8, 2) check (bucket_price > 0),
+  bucket_balls int check (bucket_balls > 0),
+  -- Hourly bay rates derived from the bucket price (about 120 balls an hour).
   non_peak_price numeric(8, 2) not null check (non_peak_price > 0),
   peak_price numeric(8, 2) not null check (peak_price > 0),
+  price_source text not null default 'estimated' check (price_source in ('published', 'estimated')),
+  price_note text not null default '',
+  source_url text,
+  -- Seven [open, close] hour pairs, Sunday first. Bookings must fit inside them.
+  opening_hours jsonb not null default '[[7,22],[7,22],[7,22],[7,22],[7,22],[7,22],[7,22]]'
+    check (jsonb_typeof(opening_hours) = 'array' and jsonb_array_length(opening_hours) = 7),
+  hours_note text not null default '',
   amenities text[] not null default '{}',
   rating numeric(2, 1) not null default 4.5,
   is_featured boolean not null default false,
   image_color text not null default '#1C1C1E',
+  image_url text,
+  image_credit text not null default '',
+  image_page text,
+  image_is_illustrative boolean not null default false,
+  maps_query text not null default '',
   created_at timestamptz not null default now()
 );
 
@@ -109,12 +126,20 @@ declare
   bay_total numeric := 0;
   addon_total numeric := 0;
   h int;
+  open_h int;
+  close_h int;
 begin
   select * into b from public.bays where id = new.bay_id;
   if b.id is null or b.range_id <> new.range_id then
     raise exception 'Bay does not belong to this range';
   end if;
   select * into r from public.driving_ranges where id = new.range_id;
+
+  open_h := (r.opening_hours -> extract(dow from new.booking_date)::int ->> 0)::int;
+  close_h := (r.opening_hours -> extract(dow from new.booking_date)::int ->> 1)::int;
+  if new.status <> 'cancelled' and (new.start_hour < open_h or new.start_hour + new.duration_hours > close_h) then
+    raise exception 'Outside opening hours for %', r.short_name;
+  end if;
 
   mult := case b.bay_type when 'trackman' then 1.5 when 'premium' then 2 else 1 end;
   for h in new.start_hour .. new.start_hour + new.duration_hours - 1 loop
@@ -128,7 +153,7 @@ end;
 $$;
 
 create trigger bookings_set_price
-  before insert or update of bay_id, range_id, start_hour, duration_hours, add_on_ids on public.bookings
+  before insert or update of bay_id, range_id, booking_date, start_hour, duration_hours, add_on_ids on public.bookings
   for each row execute function public.set_booking_price();
 
 -- Taken slots on a bay for a date, without revealing who booked them.
@@ -183,27 +208,148 @@ grant update (range_id, bay_id, booking_date, start_hour, duration_hours, player
 
 -- ── Sample data ─────────────────────────────────────────────────────────────
 
+-- Generated from data/sample.ts so demo mode and Supabase show the same ranges.
 insert into public.driving_ranges
-  (name, location, state, description, non_peak_price, peak_price, amenities, rating, is_featured, image_color)
+  (name, short_name, location, state, description, bucket_price, bucket_balls, non_peak_price, peak_price, price_source, price_note, source_url, opening_hours, hours_note, amenities, rating, is_featured, image_color, image_url, image_credit, image_page, image_is_illustrative, maps_query)
 values
-  ('KLGCC Golf Range', 'Mont Kiara, Kuala Lumpur', 'Kuala Lumpur',
-   'Two-tier floodlit range minutes from the city, with grass tee areas and TrackMan bays.',
-   65, 100, '{TrackMan,Floodlights,"Pro Shop",Café,Parking}', 4.8, true, '#0B3D2E'),
-  ('Tropicana Golf Range', 'Petaling Jaya, Selangor', 'Selangor',
-   'Covered two-level range with a short-game area and putting green.',
-   55, 90, '{Floodlights,"Short Game Area","Putting Green",Café}', 4.6, true, '#123B52'),
-  ('Saujana Golf Range', 'Subang, Selangor', 'Selangor',
-   'Quiet resort range near the airport, popular for early-morning sessions.',
-   60, 95, '{TrackMan,Coaching,"Locker Room",Parking}', 4.7, true, '#3A2A12'),
-  ('Horizon Hills Golf Range', 'Iskandar Puteri, Johor', 'Johor',
-   'Open-air range with target greens and a relaxed weekend crowd.',
-   45, 75, '{"Target Greens",Floodlights,Café}', 4.5, false, '#2B1640'),
-  ('Bukit Jalil Golf Range', 'Bukit Jalil, Kuala Lumpur', 'Kuala Lumpur',
-   'Large covered range next to the sports city, good value after work.',
-   50, 85, '{Floodlights,"Pro Shop",Coaching,Parking}', 4.4, false, '#40121C'),
-  ('Penang Golf Range', 'Bayan Lepas, Penang', 'Penang',
-   'Seaside range with sunset views and video swing analysis bays.',
-   40, 70, '{"Video Analysis",Floodlights,Café}', 4.5, false, '#103A3A');
+  ('TPC Kuala Lumpur Driving Range',
+   'TPC Kuala Lumpur',
+   'Bukit Kiara, Kuala Lumpur',
+   'Kuala Lumpur',
+   'The former KLGCC range: a three-storey, 78-bay floodlit facility minutes from Mont Kiara, with a cashless ball system.',
+   60,
+   240,
+   30,
+   38,
+   'published',
+   'Guest rate RM 60 for 240 balls (TPC press release, 2019).',
+   'https://tpc.com/press-releases/tpc-kuala-lumpurs-cashless-driving-range-reopens/',
+   '[[7,22],[7,22],[7,22],[7,22],[7,22],[7,22],[7,22]]'::jsonb,
+   'Daily 6:30 AM – 10 PM',
+   array['78 Bays', 'Three Storeys', 'Floodlights', 'Cashless Balls', 'Pro Shop', 'Café']::text[],
+   4.8,
+   true,
+   '#0B3D2E',
+   'https://commons.wikimedia.org/wiki/Special:FilePath/KLGCC%20-%20panoramio.jpg?width=1280',
+   'KLGCC (Panoramio) · Wikimedia Commons',
+   'https://commons.wikimedia.org/wiki/File:KLGCC_-_panoramio.jpg',
+   false,
+   'TPC Kuala Lumpur driving range'),
+  ('Tropicana GCC Driving Range',
+   'Tropicana',
+   'Jalan TR 8/3, Petaling Jaya',
+   'Selangor',
+   'Covered two-level range next to Tropicana Golf & Country Resort, with club rental at the counter.',
+   18,
+   100,
+   22,
+   28,
+   'published',
+   'RM 18 for 100 balls, non-members (range guides, 2023–2026).',
+   'https://myweekendplan.asia/top-best-golf-driving-ranges-in-kl-selangor/',
+   '[[9,22],[14,22],[9,22],[9,22],[9,22],[9,22],[9,22]]'::jsonb,
+   'Tue–Sun 9 AM – 10 PM · Mon 2 PM – 10 PM',
+   array['Covered Bays', 'Floodlights', 'Club Rental', 'Putting Green']::text[],
+   4.6,
+   true,
+   '#123B52',
+   'https://commons.wikimedia.org/wiki/Special:FilePath/Sky%20Range%20elevated%20golf%20driving%20range.jpg?width=1280',
+   'Illustrative photo · Kbseah · Wikimedia Commons',
+   'https://commons.wikimedia.org/wiki/File:Sky_Range_elevated_golf_driving_range.jpg',
+   true,
+   'Tropicana GCC Driving Range Petaling Jaya'),
+  ('Saujana Golf Academy',
+   'Saujana',
+   'Subang, Shah Alam',
+   'Selangor',
+   'Resort academy with a 300-yard grass range, putting greens and practice bunkers, close to Subang airport.',
+   20,
+   100,
+   24,
+   30,
+   'estimated',
+   'Estimate. The only figure found online (RM 20 per 100 balls) is a very old forum report.',
+   'http://www.mygolf.com.my/forum/archive/index.php/t-14839.html',
+   '[[7,21],[7,21],[7,21],[7,21],[7,21],[7,21],[7,21]]'::jsonb,
+   'Daily 7 AM – 9 PM (estimated)',
+   array['300-yard Range', 'Grass Tees', 'Bunkers', 'Putting Greens', 'Coaching']::text[],
+   4.7,
+   true,
+   '#3A2A12',
+   'https://commons.wikimedia.org/wiki/Special:FilePath/Saujanaentrance.jpg?width=1280',
+   'Saujana entrance · Wikimedia Commons',
+   'https://commons.wikimedia.org/wiki/File:Saujanaentrance.jpg',
+   false,
+   'Saujana Golf and Country Club'),
+  ('Horizon Hills Golf & Country Club',
+   'Horizon Hills',
+   'Iskandar Puteri, Johor',
+   'Johor',
+   'Quiet hillside club in Iskandar Puteri with an open-air practice range and a relaxed weekend crowd.',
+   15,
+   100,
+   18,
+   23,
+   'estimated',
+   'Estimate. No published range price found; set slightly below Klang Valley ranges.',
+   null,
+   '[[7,20],[7,20],[7,20],[7,20],[7,20],[7,20],[7,20]]'::jsonb,
+   'Daily 6:30 AM – 8 PM',
+   array['Open-air Range', 'Grass Tees', 'Clubhouse', 'Parking']::text[],
+   4.5,
+   false,
+   '#2B1640',
+   'https://commons.wikimedia.org/wiki/Special:FilePath/Riverwalk%20Golf%20Club%20Driving%20range.jpg?width=1280',
+   'Illustrative photo · Bernard Gagnon · Wikimedia Commons',
+   'https://commons.wikimedia.org/wiki/File:Riverwalk_Golf_Club_Driving_range.jpg',
+   true,
+   'Horizon Hills Golf and Country Club Iskandar Puteri'),
+  ('Bukit Jalil Golf & Country Resort',
+   'Bukit Jalil',
+   'Bukit Jalil, Kuala Lumpur',
+   'Kuala Lumpur',
+   'Large covered range next to the National Sports Complex. The best value in KL for an after-work session.',
+   12,
+   100,
+   14,
+   18,
+   'published',
+   'RM 12 for 100 balls, RM 7 for 50 (KL range directory).',
+   'https://deemples.com/blog/driving-ranges-in-kuala-lumpur',
+   '[[10,22],[14,22],[14,22],[14,22],[14,22],[14,22],[10,22]]'::jsonb,
+   'Mon–Fri 2 PM – 10 PM · Weekends 10 AM – 10 PM',
+   array['Covered Bays', 'Floodlights', 'Pro Shop', 'Parking']::text[],
+   4.4,
+   false,
+   '#40121C',
+   'https://commons.wikimedia.org/wiki/Special:FilePath/Bukit%20Jalil%2C%2057000%20Kuala%20Lumpur%2C%20Federal%20Territory%20of%20Kuala%20Lumpur%2C%20Malaysia%20-%20panoramio.jpg?width=1280',
+   'irenja (Panoramio) · CC BY 3.0 · Wikimedia Commons',
+   'https://commons.wikimedia.org/wiki/File:Bukit_Jalil%2C_57000_Kuala_Lumpur%2C_Federal_Territory_of_Kuala_Lumpur%2C_Malaysia_-_panoramio.jpg',
+   false,
+   'Bukit Jalil Golf and Country Resort'),
+  ('Penang Golf Club',
+   'Penang GC',
+   'Bukit Jambul, Bayan Lepas',
+   'Penang',
+   'Daytime range at the Bukit Jambul club, a short drive from Penang airport.',
+   8.65,
+   null,
+   21,
+   26,
+   'published',
+   'From RM 8.65 per bucket, normal rate (club website). Bucket size not stated; hourly rate assumes 50 balls.',
+   'https://penanggolfclub.com.my/golf/',
+   '[[7,18],[7,18],[7,18],[7,18],[7,18],[7,18],[7,18]]'::jsonb,
+   'Daily 7 AM – 6:30 PM',
+   array['Grass Range', 'Club Rental', 'Clubhouse']::text[],
+   4.5,
+   false,
+   '#103A3A',
+   'https://commons.wikimedia.org/wiki/Special:FilePath/Driving%20range%20at%20Manston%20golf%20course%20-%20geograph.org.uk%20-%20723320.jpg?width=1280',
+   'Illustrative photo · geograph.org.uk · CC BY-SA 2.0',
+   'https://commons.wikimedia.org/wiki/File:Driving_range_at_Manston_golf_course_-_geograph.org.uk_-_723320.jpg',
+   true,
+   'Penang Golf Club Bukit Jambul');
 
 -- Each range: bays 1-8 standard, 9-11 TrackMan, 12 premium.
 insert into public.bays (range_id, bay_number, bay_type, is_trackman)

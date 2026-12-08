@@ -21,20 +21,28 @@ A premium Apple-inspired mobile application for booking driving range bays in Ma
 - QR code confirmation for bookings
 
 ### Navigation & UX
-- Bottom Tab Navigation with 4 main sections:
-  1. **Explore / Home:** Featured ranges, search, promotions
-  2. **Book:** Interactive bay selection & booking flow
-  3. **My Bookings:** Active & past reservations with QR codes
-  4. **Profile:** Account details, settings, and logout
+- Bottom Tab Navigation with 5 main sections:
+  1. **Explore / Home:** Your next session, featured ranges with photos, search, offers, tips
+  2. **Book:** Six numbered steps with a sticky total bar, using each range's own opening hours
+  3. **Tips:** Tips & tricks for golfers, with diagrams and YouTube lessons
+  4. **My Bookings:** Active & past reservations with QR codes
+  5. **Profile:** Account details, settings, and logout
+- Range pages show a photo, today's hours, the weekly timetable, the walk-in ball price (with its source), and directions in Maps
+- Booking passes have Directions and Share buttons
+- Haptic feedback on iOS and Android
+
+### Tips & Tricks
+Eight short guides: grip, setup and ball position, the swing, iron contact, the driver, a 45-minute range session plan, range etiquette, and reading TrackMan data. Each guide has steps, a drill, an original diagram (`components/TipIllustration.tsx`), and links to free YouTube lessons. Videos open in the in-app browser.
 
 ## 🎨 Design System
 
 ### Apple Human Interface Guidelines Aesthetic
-- **Dark Theme Base:** #000000 / #1C1C1E
-- **Accent Color:** Neon Emerald Green (#00E676)
-- **Glassmorphism:** Blur effects on tab bar and overlays
-- **Typography:** Clean hierarchy with rounded corners
-- **Borders:** Subtle rgba(255,255,255,0.1) borders
+- **Dark Theme Base:** #000000 with raised surfaces #111113 / #1C1C1F
+- **Accent:** Emerald gradient (#3BF5A6 to #00B884) for actions
+- **Luxury touch:** Champagne gold gradient (#F7E6A8 to #D2A148) for peak hours, premium bays and highlights
+- **Glassmorphism:** Blur effects on the tab bar and sticky bars
+- **Typography:** iOS type scale (34 pt large titles, 22 pt section titles)
+- **Tokens:** `constants/Colors.ts` holds colours, gradients, radii, spacing and type
 
 ## 🛠️ Tech Stack
 
@@ -45,6 +53,9 @@ A premium Apple-inspired mobile application for booking driving range bays in Ma
 - **Icons:** @expo/vector-icons (Ionicons)
 - **Gradients:** expo-linear-gradient
 - **Blur Effects:** expo-blur
+- **Images:** expo-image (remote photos with a gradient fallback)
+- **Haptics / browser:** expo-haptics, expo-web-browser
+- **Diagrams:** react-native-svg
 
 ## 📁 Project Structure
 
@@ -59,18 +70,22 @@ RangeGo/
 │   │   ├── _layout.tsx      (blurred tab bar)
 │   │   ├── index.tsx        (Explore: search, state filter, promotions)
 │   │   ├── bays.tsx         (Book and reschedule flow)
+│   │   ├── tips.tsx         (Tips & tricks list)
 │   │   ├── bookings.tsx     (My Bookings: upcoming, past and cancelled)
 │   │   └── profile.tsx
 │   ├── booking/
 │   │   └── [id].tsx         (Booking detail, QR code, reschedule, cancel)
 │   ├── range/
-│   │   └── [id].tsx         (Range detail, amenities, hourly rates)
+│   │   └── [id].tsx         (Range detail, prices with source, hours, maps)
+│   ├── tips/
+│   │   └── [id].tsx         (One tip: steps, drill, videos)
 │   └── _layout.tsx          (Root layout and sign-in redirect)
-├── components/              (UI kit, range card, auth header)
+├── components/              (UI kit, range photo and cards, tip diagrams, video cards)
 ├── constants/
 │   └── Colors.ts
 ├── data/
-│   └── sample.ts            (Demo-mode ranges, bays, add-ons)
+│   ├── sample.ts            (Ranges with prices, sources, hours and photos)
+│   └── tips.ts              (Tips & tricks content and video links)
 ├── lib/
 │   ├── api.ts               (Data layer: Supabase or demo storage)
 │   ├── AuthContext.tsx
@@ -90,7 +105,7 @@ RangeGo/
 
 ### Tables
 1. **profiles** - User profiles (id, full_name, phone, email, role, handicap_level)
-2. **driving_ranges** - Range information (name, location, state, pricing, amenities)
+2. **driving_ranges** - Range information (name, location, prices with source, opening hours, photo, amenities)
 3. **bays** - Individual bays (bay_number, bay_type, is_trackman, status)
 4. **bookings** - User bookings (date, time, price, status, qr_code)
 5. **add_ons** - Optional add-ons (name, price, category)
@@ -140,25 +155,31 @@ update public.profiles set role = 'admin' where email = 'you@example.com';
 
 ## 📱 Sample Data
 
-The database schema includes sample Malaysian driving ranges:
-- KLGCC Golf Range (Kuala Lumpur)
-- Tropicana Golf Range (Selangor)
-- Saujana Golf Range (Selangor)
-- Horizon Hills Golf Range (Johor)
-- Bukit Jalil Golf Range (Kuala Lumpur)
-- Penang Golf Range (Penang)
+`data/sample.ts` holds six real Malaysian ranges. `supabase/schema.sql` seeds the same rows.
+
+| Range | Walk-in balls | Source | Bay rate (off-peak / peak) |
+|---|---|---|---|
+| TPC Kuala Lumpur (former KLGCC) | RM 60 / 240 balls | [TPC press release, 2019](https://tpc.com/press-releases/tpc-kuala-lumpurs-cashless-driving-range-reopens/) | RM 30 / 38 |
+| Tropicana GCC, Petaling Jaya | RM 18 / 100 balls | [Range guide](https://myweekendplan.asia/top-best-golf-driving-ranges-in-kl-selangor/) | RM 22 / 28 |
+| Saujana Golf Academy | RM 20 / 100 balls | Estimate (only an old forum report found) | RM 24 / 30 |
+| Horizon Hills, Johor | RM 15 / 100 balls | Estimate (no published price) | RM 18 / 23 |
+| Bukit Jalil G&CR | RM 12 / 100 balls | [KL range directory](https://deemples.com/blog/driving-ranges-in-kuala-lumpur) | RM 14 / 18 |
+| Penang Golf Club | RM 8.65 / bucket | [Club website](https://penanggolfclub.com.my/golf/) | RM 21 / 26 |
+
+Prices found online can be out of date. The app labels each price as **published** or **estimated** and links to its source.
+
+Photos come from Wikimedia Commons and load at runtime. TPC KL, Saujana and Bukit Jalil use photos of the place or its area. Tropicana, Horizon Hills and Penang have no free photo of their own, so they use a generic driving range photo marked **Illustrative**. Credits show on each range page. If a photo cannot load, a gradient shows instead.
 
 ## 💰 Pricing Model
 
-### Non-Peak Hours (7:00 AM - 5:00 PM)
-- Standard Bay: RM 40-65/hour
-- TrackMan Bay: RM 60-97.50/hour (1.5x multiplier)
-- Premium Bay: RM 80-130/hour (2x multiplier)
+Malaysian ranges sell balls by the bucket. RangeGo turns that into an hourly bay rate:
 
-### Peak Hours (5:00 PM - 10:00 PM)
-- Standard Bay: RM 70-100/hour
-- TrackMan Bay: RM 105-150/hour (1.5x multiplier)
-- Premium Bay: RM 140-200/hour (2x multiplier)
+- **Off-peak hourly rate** = price per ball × 120 balls (about one hour of practice), rounded to RM 1
+- **Peak (5 PM onward)** = off-peak × 1.25, rounded to RM 1
+- **TrackMan bay** = 1.5 × the standard rate
+- **Premium bay** = 2 × the standard rate
+
+Bookings must fit inside the range's opening hours for that day. The database checks this and calculates the price itself.
 
 ### Add-ons
 - Club Rental Set: RM 30

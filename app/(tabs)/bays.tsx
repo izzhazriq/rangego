@@ -1,15 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useBottomTabBarHeight } from 'expo-router/tabs';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Button, Card, Chip, ErrorText, Loading, Row, Screen, SectionLabel, Title, styles } from '@/components/ui';
-import { Colors, Space } from '@/constants/Colors';
+import { RangePhoto } from '@/components/RangePhoto';
+import { Button, Card, Chip, Empty, ErrorText, Loading, Row, Screen, SectionHeader, Title, styles } from '@/components/ui';
+import { Colors, Radius, Space } from '@/constants/Colors';
+import { tap } from '@/lib/haptics';
 import { createBooking, getBooking, getTakenSlots, listAddOns, listBays, listRanges, updateBooking } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
 import { formatDate, isPast, nextDays, toISODate } from '@/lib/dates';
 import {
-  BAY_LABEL, BAY_MULTIPLIER, CLOSE_HOUR, MAX_DURATION, MAX_PLAYERS, OPEN_HOUR,
-  calculatePrice, formatHour, formatMYR, formatSlot, hourlyRate, isPeakHour, overlaps,
+  BAY_LABEL, BAY_MULTIPLIER, MAX_DURATION, MAX_PLAYERS,
+  calculatePrice, formatHour, formatMYR, formatSlot, hourlyRate, hoursFor, isPeakHour, overlaps,
 } from '@/lib/pricing';
 import type { AddOn, Bay, BayType, BookingWithDetails, DrivingRange, Slot } from '@/types';
 
@@ -19,6 +22,7 @@ const DAYS = 14;
 export default function Book() {
   const params = useLocalSearchParams<{ rangeId?: string; rescheduleId?: string }>();
   const { user } = useAuth();
+  const tabBar = useBottomTabBarHeight();
 
   const [ranges, setRanges] = useState<DrivingRange[]>([]);
   const [addOns, setAddOns] = useState<AddOn[]>([]);
@@ -81,7 +85,6 @@ export default function Book() {
     listBays(rangeId).then(setBays).catch((e) => setError(e.message));
   }, [rangeId]);
 
-  const range = ranges.find((r) => r.id === rangeId);
   const baysOfType = useMemo(() => bays.filter((b) => b.bay_type === bayType && b.status === 'available'), [bays, bayType]);
 
   // Keep the chosen bay valid for the chosen type.
@@ -106,13 +109,16 @@ export default function Book() {
     loadSlots();
   }, [loadSlots]);
 
+  const range = ranges.find((r) => r.id === rangeId);
+  const [openHour, closeHour] = range ? hoursFor(range, date) : [7, 22];
   const hours = useMemo(() => {
     const out: { hour: number; disabled: boolean }[] = [];
-    for (let h = OPEN_HOUR; h + duration <= CLOSE_HOUR; h++) {
+    for (let h = openHour; h + duration <= closeHour; h++) {
       out.push({ hour: h, disabled: isPast(date, h) || overlaps(h, duration, taken) });
     }
     return out;
-  }, [date, duration, taken]);
+  }, [date, duration, taken, openHour, closeHour]);
+  const freeCount = hours.filter((h) => !h.disabled).length;
 
   // Drop a selected time that is no longer valid.
   useEffect(() => {
@@ -156,140 +162,194 @@ export default function Book() {
   if (loading) return <Loading />;
 
   return (
-    <Screen>
-      <Title subtitle={editing ? `Changing ${editing.qr_code}` : 'Pick a range, bay and time'}>
-        {editing ? 'Reschedule' : 'Book a Bay'}
-      </Title>
+    <View style={styles.screen}>
+      <Screen>
+        <Title eyebrow={editing ? 'Reschedule' : 'Book'} subtitle={editing ? `Changing ${editing.qr_code}` : 'Pick a range, bay and time'}>
+          {editing ? 'Change booking' : 'Book a Bay'}
+        </Title>
 
-      <SectionLabel>Driving range</SectionLabel>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {ranges.map((r) => (
-          <Chip key={r.id} label={r.name.replace(' Golf Range', '')} sublabel={r.state} selected={r.id === rangeId} onPress={() => setRangeId(r.id)} />
-        ))}
-      </ScrollView>
+        <SectionHeader step={1} title="Driving range" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -Space.lg }} contentContainerStyle={{ paddingHorizontal: Space.lg }}>
+          {ranges.map((r) => {
+            const on = r.id === rangeId;
+            return (
+              <Pressable
+                key={r.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${r.short_name}, ${r.state}`}
+                accessibilityState={{ selected: on }}
+                onPress={() => { tap(); setRangeId(r.id); }}
+                style={{ marginRight: Space.md }}
+              >
+                <RangePhoto
+                  range={r}
+                  style={{ width: 150, height: 104, borderRadius: Radius.md, borderWidth: 2, borderColor: on ? Colors.accent : 'transparent' }}
+                >
+                  <View style={{ position: 'absolute', left: 10, right: 10, bottom: 8 }}>
+                    <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }} numberOfLines={1}>{r.short_name}</Text>
+                    <Text style={{ color: Colors.gold, fontSize: 11, fontWeight: '600' }}>{r.state}</Text>
+                  </View>
+                  {on ? (
+                    <View style={{ position: 'absolute', top: 8, right: 8 }}>
+                      <Ionicons name="checkmark-circle" size={22} color={Colors.accent} />
+                    </View>
+                  ) : null}
+                </RangePhoto>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        {range ? <Text style={[styles.muted, { fontSize: 12, marginTop: Space.sm }]}>Open {range.hours_note}</Text> : null}
 
-      <SectionLabel>Date</SectionLabel>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {nextDays(DAYS).map((d, i) => (
-          <Chip
-            key={d}
-            label={i === 0 ? 'Today' : formatDate(d, { weekday: 'short' })}
-            sublabel={formatDate(d, { day: 'numeric', month: 'short' })}
-            selected={d === date}
-            onPress={() => setDate(d)}
-          />
-        ))}
-      </ScrollView>
+        <SectionHeader step={2} title="Date" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -Space.lg }} contentContainerStyle={{ paddingHorizontal: Space.lg }}>
+          {nextDays(DAYS).map((d, i) => (
+            <Chip
+              key={d}
+              label={i === 0 ? 'Today' : formatDate(d, { weekday: 'short' })}
+              sublabel={formatDate(d, { day: 'numeric', month: 'short' })}
+              selected={d === date}
+              onPress={() => setDate(d)}
+            />
+          ))}
+        </ScrollView>
 
-      <Row style={{ marginTop: Space.lg, alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.muted, { marginBottom: Space.sm }]}>Duration</Text>
-          <Stepper label="duration" value={duration} min={1} max={MAX_DURATION} suffix={duration === 1 ? 'hour' : 'hours'} onChange={setDuration} />
+        <SectionHeader step={3} title="Session" />
+        <Card style={{ padding: 0 }}>
+          <Row style={{ padding: Space.lg, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+            <Text style={[styles.body, { flex: 1 }]}>Duration</Text>
+            <Stepper label="duration" value={duration} min={1} max={MAX_DURATION} suffix={duration === 1 ? 'hour' : 'hours'} onChange={setDuration} />
+          </Row>
+          <Row style={{ padding: Space.lg }}>
+            <Text style={[styles.body, { flex: 1 }]}>Players</Text>
+            <Stepper label="players" value={players} min={1} max={MAX_PLAYERS} suffix={players === 1 ? 'player' : 'players'} onChange={setPlayers} />
+          </Row>
+        </Card>
+
+        <SectionHeader step={4} title="Bay" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {BAY_TYPES.map((t) => (
+            <Chip
+              key={t}
+              label={BAY_LABEL[t]}
+              tone={t === 'standard' ? 'accent' : 'gold'}
+              icon={t === 'standard' ? 'golf-outline' : t === 'trackman' ? 'analytics-outline' : 'diamond-outline'}
+              sublabel={range ? `from ${formatMYR(range.non_peak_price * BAY_MULTIPLIER[t])}/hr` : undefined}
+              selected={t === bayType}
+              onPress={() => setBayType(t)}
+            />
+          ))}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.muted, { marginBottom: Space.sm }]}>Players</Text>
-          <Stepper label="players" value={players} min={1} max={MAX_PLAYERS} suffix={players === 1 ? 'player' : 'players'} onChange={setPlayers} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: Space.xs }}>
+          {baysOfType.map((b) => (
+            <Chip key={b.id} label={`Bay ${b.bay_number}`} selected={b.id === bayId} onPress={() => setBayId(b.id)} />
+          ))}
         </View>
-      </Row>
 
-      <SectionLabel>Bay type</SectionLabel>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {BAY_TYPES.map((t) => (
-          <Chip
-            key={t}
-            label={BAY_LABEL[t]}
-            sublabel={range ? `from ${formatMYR(range.non_peak_price * BAY_MULTIPLIER[t])}/hr` : undefined}
-            selected={t === bayType}
-            onPress={() => setBayType(t)}
-          />
-        ))}
-      </View>
-
-      <SectionLabel>Bay</SectionLabel>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {baysOfType.map((b) => (
-          <Chip key={b.id} label={`Bay ${b.bay_number}`} selected={b.id === bayId} onPress={() => setBayId(b.id)} />
-        ))}
-      </View>
-
-      <SectionLabel>{slotsLoading ? 'Time · checking availability…' : 'Time'}</SectionLabel>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {hours.map(({ hour, disabled }) => (
-          <Chip
-            key={hour}
-            label={formatHour(hour)}
-            sublabel={range ? `${isPeakHour(hour) ? 'Peak · ' : ''}${formatMYR(hourlyRate(range, bayType, hour))}` : undefined}
-            selected={hour === startHour}
-            disabled={disabled || slotsLoading}
-            onPress={() => setStartHour(hour)}
-          />
-        ))}
-      </View>
-      <Text style={[styles.muted, { fontSize: 12 }]}>Peak hours are 5 PM – 10 PM. Crossed-out times are taken.</Text>
-
-      <SectionLabel>Add-ons</SectionLabel>
-      <Card style={{ padding: 0 }}>
-        {addOns.map((a, i) => {
-          const on = addOnIds.includes(a.id);
-          return (
-            <Pressable
-              key={a.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              onPress={() => setAddOnIds(on ? addOnIds.filter((x) => x !== a.id) : [...addOnIds, a.id])}
-              style={{
-                flexDirection: 'row', alignItems: 'center', padding: Space.lg,
-                borderTopWidth: i ? 1 : 0, borderTopColor: Colors.border,
-              }}
-            >
-              <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={on ? Colors.accent : Colors.textTertiary} />
-              <Text style={[styles.body, { flex: 1, marginLeft: Space.md }]}>{a.name}</Text>
-              <Text style={styles.muted}>+{formatMYR(a.price)}</Text>
-            </Pressable>
-          );
-        })}
-      </Card>
-
-      <SectionLabel>Summary</SectionLabel>
-      <Card>
-        {range && bay && startHour !== undefined && price ? (
-          <>
-            <Text style={styles.h3}>{range.name}</Text>
-            <Text style={[styles.muted, { marginTop: 4 }]}>
-              Bay {bay.bay_number} · {BAY_LABEL[bay.bay_type]} · {players} {players === 1 ? 'player' : 'players'}
-            </Text>
-            <Text style={[styles.muted, { marginTop: 2 }]}>
-              {formatDate(date)} · {formatSlot(startHour, duration)}
-            </Text>
-            <Line label={`Bay (${price.nonPeakHours} non-peak, ${price.peakHours} peak hr)`} value={formatMYR(price.bayTotal)} />
-            {chosenAddOns.map((a) => <Line key={a.id} label={a.name} value={formatMYR(a.price)} />)}
-            <View style={{ height: 1, backgroundColor: Colors.border, marginVertical: Space.md }} />
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Text style={styles.h3}>Total</Text>
-              <Text style={{ color: Colors.accent, fontSize: 22, fontWeight: '700' }}>{formatMYR(price.total)}</Text>
-            </Row>
-          </>
+        <SectionHeader step={5} title={slotsLoading ? 'Time · checking…' : 'Time'} />
+        {!slotsLoading && freeCount === 0 ? (
+          <Card>
+            <Empty icon="moon-outline" title="No times left" body="This bay is full or closed for the rest of the day. Try another date or bay." />
+          </Card>
         ) : (
-          <Text style={styles.muted}>Choose a time to see the price.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {hours.map(({ hour, disabled }) => (
+              <Chip
+                key={hour}
+                label={formatHour(hour)}
+                tone={isPeakHour(hour) ? 'gold' : 'accent'}
+                sublabel={range ? `${isPeakHour(hour) ? 'Peak · ' : ''}${formatMYR(hourlyRate(range, bayType, hour))}` : undefined}
+                selected={hour === startHour}
+                disabled={disabled || slotsLoading}
+                onPress={() => setStartHour(hour)}
+              />
+            ))}
+          </View>
         )}
-      </Card>
+        <Row style={{ marginTop: Space.xs }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.gold, marginRight: 6 }} />
+          <Text style={[styles.muted, { fontSize: 12, flex: 1 }]}>Peak from 5 PM. Faded times are taken or past.</Text>
+        </Row>
 
-      <ErrorText>{error}</ErrorText>
-      <View style={{ marginTop: Space.lg }}>
-        <Button
-          title={editing ? 'Save Changes' : price ? `Confirm Booking · ${formatMYR(price.total)}` : 'Confirm Booking'}
-          icon="checkmark-circle"
-          onPress={submit}
-          loading={submitting}
-          disabled={!price}
-        />
-      </View>
-      {editing ? (
-        <View style={{ marginTop: Space.sm }}>
-          <Button title="Discard Changes" variant="secondary" onPress={() => { resetForm(); router.back(); }} />
+        <SectionHeader step={6} title="Extras" />
+        <Card style={{ padding: 0 }}>
+          {addOns.map((a, i) => {
+            const on = addOnIds.includes(a.id);
+            return (
+              <Pressable
+                key={a.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                onPress={() => { tap(); setAddOnIds(on ? addOnIds.filter((x) => x !== a.id) : [...addOnIds, a.id]); }}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', padding: Space.lg,
+                  borderTopWidth: i ? 1 : 0, borderTopColor: Colors.border,
+                }}
+              >
+                <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={on ? Colors.accent : Colors.textTertiary} />
+                <Text style={[styles.body, { flex: 1, marginLeft: Space.md }]}>{a.name}</Text>
+                <Text style={[styles.muted, on && { color: Colors.accent }]}>+{formatMYR(a.price)}</Text>
+              </Pressable>
+            );
+          })}
+        </Card>
+
+        <SectionHeader title="Summary" />
+        <Card glow={!!price}>
+          {range && bay && startHour !== undefined && price ? (
+            <>
+              <Text style={styles.h3}>{range.name}</Text>
+              <Text style={[styles.muted, { marginTop: 4 }]}>
+                Bay {bay.bay_number} · {BAY_LABEL[bay.bay_type]} · {players} {players === 1 ? 'player' : 'players'}
+              </Text>
+              <Text style={[styles.muted, { marginTop: 2 }]}>
+                {formatDate(date)} · {formatSlot(startHour, duration)}
+              </Text>
+              <Line label={`Bay (${price.nonPeakHours} off-peak, ${price.peakHours} peak hr)`} value={formatMYR(price.bayTotal)} />
+              {chosenAddOns.map((a) => <Line key={a.id} label={a.name} value={formatMYR(a.price)} />)}
+              <View style={{ height: 1, backgroundColor: Colors.border, marginVertical: Space.md }} />
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Text style={styles.h3}>Total</Text>
+                <Text style={{ color: Colors.accent, fontSize: 24, fontWeight: '800' }}>{formatMYR(price.total)}</Text>
+              </Row>
+              <Text style={[styles.muted, { fontSize: 12, marginTop: Space.sm }]}>Pay at the counter. Free cancellation until your start time.</Text>
+            </>
+          ) : (
+            <Text style={styles.muted}>Choose a time to see the price.</Text>
+          )}
+        </Card>
+
+        <ErrorText>{error}</ErrorText>
+        {editing ? (
+          <View style={{ marginTop: Space.md }}>
+            <Button title="Discard Changes" variant="secondary" onPress={() => { resetForm(); router.back(); }} />
+          </View>
+        ) : null}
+        <View style={{ height: 90 }} />
+      </Screen>
+
+      <View
+        style={{
+          position: 'absolute', left: 0, right: 0, bottom: tabBar,
+          paddingHorizontal: Space.lg, paddingVertical: Space.md,
+          backgroundColor: 'rgba(12,12,14,0.96)', borderTopWidth: 1, borderTopColor: Colors.border,
+          flexDirection: 'row', alignItems: 'center',
+        }}
+      >
+        <View style={{ marginRight: Space.md, minWidth: 74 }}>
+          <Text style={[styles.muted, { fontSize: 12 }]}>{price ? formatSlot(startHour!, duration) : 'Total'}</Text>
+          <Text style={[styles.h3, { fontSize: 19, color: price ? Colors.text : Colors.textTertiary }]}>{price ? formatMYR(price.total) : '—'}</Text>
         </View>
-      ) : null}
-    </Screen>
+        <View style={{ flex: 1 }}>
+          <Button
+            title={editing ? 'Save Changes' : price ? `Confirm Booking · ${formatMYR(price.total)}` : 'Pick a time'}
+            onPress={submit}
+            loading={submitting}
+            disabled={!price}
+          />
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -308,8 +368,8 @@ function Stepper({ label, value, min, max, suffix, onChange }: { label: string; 
       accessibilityRole="button"
       accessibilityLabel={icon === 'add' ? `Increase ${label}` : `Decrease ${label}`}
       disabled={off}
-      onPress={() => onChange(next)}
-      style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.surfaceRaised, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }}
+      onPress={() => { tap(); onChange(next); }}
+      style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.elevated, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }}
     >
       <Ionicons name={icon} size={18} color={Colors.text} />
     </Pressable>
@@ -317,7 +377,7 @@ function Stepper({ label, value, min, max, suffix, onChange }: { label: string; 
   return (
     <Row>
       {btn('remove', value - 1, value <= min)}
-      <Text style={[styles.body, { marginHorizontal: Space.md, minWidth: 64, textAlign: 'center' }]}>
+      <Text style={[styles.body, { marginHorizontal: Space.md, minWidth: 74, textAlign: 'center', fontWeight: '600' }]}>
         {value} {suffix}
       </Text>
       {btn('add', value + 1, value >= max)}

@@ -33,10 +33,10 @@ export default function SignUp() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen edges={['top', 'bottom']}>
         <AuthHeader title="Create account" subtitle="Book driving range bays across Malaysia." />
-        <Field label="Full name" value={name} onChangeText={setName} autoComplete="name" placeholder="Your name" />
-        <Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="+60 12-345 6789" />
-        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="you@example.com" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" placeholder="At least 6 characters" />
+        <Field label="Full name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" placeholder="Your name" />
+        <Field label="Phone number" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="+60 12-345 6789" />
+        <Field label="Email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="you@example.com" />
+        <Field label="Password" icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" placeholder="At least 6 characters" />
         <ErrorText>{error}</ErrorText>
         {notice ? <Text style={{ color: Colors.accent, marginVertical: Space.sm }}>{notice}</Text> : null}
         <View style={{ marginTop: Space.sm }}>

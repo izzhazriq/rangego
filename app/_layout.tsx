@@ -30,14 +30,17 @@ function RootNavigator() {
       screenOptions={{
         headerStyle: { backgroundColor: Colors.background },
         headerTintColor: Colors.accent,
-        headerTitleStyle: { color: Colors.text },
+        headerTitleStyle: { color: Colors.text, fontWeight: '600' },
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: Colors.background },
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       <Stack.Screen name="range/[id]" options={{ title: '', headerTransparent: true }} />
-      <Stack.Screen name="booking/[id]" options={{ title: 'Booking' }} />
+      <Stack.Screen name="booking/[id]" options={{ title: 'Your Booking' }} />
+      <Stack.Screen name="tips/[id]" options={{ title: 'Tip' }} />
     </Stack>
   );
 }

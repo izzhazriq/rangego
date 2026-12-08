@@ -29,8 +29,8 @@ export default function Login() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen edges={['top', 'bottom']}>
         <AuthHeader title="Welcome back" subtitle="Sign in to book your next bay." />
-        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="you@example.com" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" placeholder="At least 6 characters" onSubmitEditing={submit} />
+        <Field label="Email" icon="mail-outline" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="you@example.com" />
+        <Field label="Password" icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" placeholder="At least 6 characters" onSubmitEditing={submit} />
         <ErrorText>{error}</ErrorText>
         <View style={{ marginTop: Space.sm }}>
           <Button title="Sign In" onPress={submit} loading={busy} />

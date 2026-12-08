@@ -3,8 +3,10 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Badge, Button, Chip, Empty, ErrorText, Loading, Title, styles } from '@/components/ui';
-import { Colors, Space } from '@/constants/Colors';
+import { RangePhoto } from '@/components/RangePhoto';
+import { Badge, Button, Empty, ErrorText, Loading, Segmented, Title, styles } from '@/components/ui';
+import { Colors, Radius, Space } from '@/constants/Colors';
+import { tap } from '@/lib/haptics';
 import { listMyBookings } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
 import { bookingState } from '@/lib/bookings';
@@ -32,11 +34,12 @@ export default function MyBookings() {
         contentContainerStyle={[styles.padded, styles.scrollBottom]}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={Colors.accent} />}
       >
-        <Title subtitle="Show the QR code at the counter">My Bookings</Title>
-        <View style={{ flexDirection: 'row' }}>
-          <Chip label="Upcoming" selected={tab === 'upcoming'} onPress={() => setTab('upcoming')} />
-          <Chip label="Past & cancelled" selected={tab === 'past'} onPress={() => setTab('past')} />
-        </View>
+        <Title eyebrow="Your tee times" subtitle="Tap a booking to show its QR code">My Bookings</Title>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past & cancelled' }]}
+        />
         <ErrorText>{error}</ErrorText>
         {list.length === 0 ? (
           <Empty
@@ -55,36 +58,41 @@ export default function MyBookings() {
 
 function BookingRow({ booking: b }: { booking: BookingWithDetails }) {
   const state = bookingState(b);
+  const live = state === 'upcoming';
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push(`/booking/${b.id}`)}
+      onPress={() => { tap(); router.push(`/booking/${b.id}`); }}
       style={({ pressed }) => [
-        { backgroundColor: Colors.surface, borderRadius: 20, borderWidth: 1, borderColor: Colors.border, padding: Space.lg, marginTop: Space.md },
-        pressed && { opacity: 0.85 },
+        { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, marginTop: Space.md, overflow: 'hidden' },
+        pressed && { transform: [{ scale: 0.99 }] },
+        !live && { opacity: 0.7 },
       ]}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, paddingRight: Space.sm }}>
-          <Text style={styles.h3}>{b.range.name}</Text>
-          <Text style={[styles.muted, { marginTop: 2 }]}>
-            Bay {b.bay.bay_number} · {BAY_LABEL[b.bay.bay_type]}
-          </Text>
+      <View style={{ flexDirection: 'row' }}>
+        <RangePhoto range={b.range} fade={false} style={{ width: 92 }} />
+        <View style={{ flex: 1, padding: Space.lg }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <Text style={[styles.h3, { flex: 1, paddingRight: Space.sm }]} numberOfLines={1}>{b.range.short_name}</Text>
+            <Badge
+              label={live ? 'Confirmed' : state === 'cancelled' ? 'Cancelled' : 'Completed'}
+              tone={live ? 'accent' : state === 'cancelled' ? 'danger' : 'muted'}
+            />
+          </View>
+          <Text style={[styles.muted, { marginTop: 2 }]}>Bay {b.bay.bay_number} · {BAY_LABEL[b.bay.bay_type]}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: Space.sm }}>
+            <Ionicons name="calendar-outline" size={14} color={Colors.gold} />
+            <Text style={[styles.body, { marginLeft: 6, fontSize: 14 }]}>{formatDate(b.booking_date)}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+            <Ionicons name="time-outline" size={14} color={Colors.gold} />
+            <Text style={[styles.body, { marginLeft: 6, fontSize: 14 }]}>{formatSlot(b.start_hour, b.duration_hours)}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: Space.sm }}>
+            <Text style={[styles.muted, { letterSpacing: 1, fontSize: 12 }]}>{b.qr_code}</Text>
+            <Text style={{ color: live ? Colors.accent : Colors.textSecondary, fontWeight: '700' }}>{formatMYR(b.total_price)}</Text>
+          </View>
         </View>
-        <Badge
-          label={state === 'upcoming' ? 'Confirmed' : state === 'cancelled' ? 'Cancelled' : 'Completed'}
-          tone={state === 'upcoming' ? 'accent' : state === 'cancelled' ? 'danger' : 'muted'}
-        />
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: Space.md }}>
-        <Ionicons name="calendar-outline" size={15} color={Colors.textSecondary} />
-        <Text style={[styles.body, { marginLeft: 6, fontSize: 15 }]}>{formatDate(b.booking_date)}</Text>
-        <Ionicons name="time-outline" size={15} color={Colors.textSecondary} style={{ marginLeft: Space.md }} />
-        <Text style={[styles.body, { marginLeft: 6, fontSize: 15 }]}>{formatSlot(b.start_hour, b.duration_hours)}</Text>
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: Space.md }}>
-        <Text style={styles.muted}>{b.qr_code}</Text>
-        <Text style={{ color: Colors.accent, fontWeight: '700' }}>{formatMYR(b.total_price)}</Text>
       </View>
     </Pressable>
   );

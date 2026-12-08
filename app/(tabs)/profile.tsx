@@ -1,8 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Alert, Platform, Text, View } from 'react-native';
-import { Badge, Button, Card, Chip, ErrorText, Field, Loading, Screen, SectionLabel, Title, styles } from '@/components/ui';
-import { Colors, Space } from '@/constants/Colors';
+import { Badge, Button, Card, Chip, ErrorText, Field, InfoRow, Loading, Screen, SectionHeader, Title, styles } from '@/components/ui';
+import { Colors, Gradients, Space } from '@/constants/Colors';
 import { getProfile, updateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
 import { isDemoMode } from '@/lib/supabase';
@@ -56,21 +57,21 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <Title>Profile</Title>
-      <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.accentDim, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: Colors.accent, fontSize: 20, fontWeight: '700' }}>{initials}</Text>
-        </View>
+      <Title eyebrow="Account">Profile</Title>
+      <Card glow style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <LinearGradient colors={Gradients.gold} style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#1E1504', fontSize: 22, fontWeight: '800' }}>{initials}</Text>
+        </LinearGradient>
         <View style={{ marginLeft: Space.md, flex: 1 }}>
           <Text style={styles.h3}>{profile.full_name || 'Golfer'}</Text>
           <Text style={styles.muted}>{profile.email}</Text>
-          {isDemoMode ? <View style={{ marginTop: 6 }}><Badge label="Demo mode" tone="warning" /></View> : null}
+          {isDemoMode ? <View style={{ marginTop: 6 }}><Badge label="Demo mode" tone="gold" icon="flask-outline" /></View> : null}
         </View>
       </Card>
 
-      <SectionLabel>Account details</SectionLabel>
-      <Field label="Full name" value={profile.full_name} onChangeText={(full_name) => set({ full_name })} placeholder="Your name" />
-      <Field label="Phone number" value={profile.phone} onChangeText={(phone) => set({ phone })} keyboardType="phone-pad" placeholder="+60 12-345 6789" />
+      <SectionHeader title="Your details" />
+      <Field label="Full name" icon="person-outline" value={profile.full_name} onChangeText={(full_name) => set({ full_name })} placeholder="Your name" />
+      <Field label="Phone number" icon="call-outline" value={profile.phone} onChangeText={(phone) => set({ phone })} keyboardType="phone-pad" placeholder="+60 12-345 6789" />
       <Text style={[styles.muted, { marginBottom: 6, fontSize: 13 }]}>Handicap level</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {HANDICAPS.map((h) => (
@@ -82,14 +83,15 @@ export default function ProfileScreen() {
         <Button title={saved ? 'Saved' : 'Save Changes'} icon={saved ? 'checkmark' : undefined} onPress={save} loading={saving} />
       </View>
 
-      <SectionLabel>Settings</SectionLabel>
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Ionicons name={isDemoMode ? 'flask-outline' : 'cloud-done-outline'} size={20} color={Colors.textSecondary} />
-          <Text style={[styles.body, { marginLeft: Space.sm, flex: 1 }]}>
-            {isDemoMode ? 'Using sample data on this device' : 'Connected to Supabase'}
-          </Text>
-        </View>
+      <SectionHeader title="More" />
+      <Card style={{ padding: 0 }}>
+        <InfoRow icon="ticket-outline" label="My bookings" onPress={() => router.push('/bookings')} />
+        <InfoRow icon="bulb-outline" label="Tips & tricks" onPress={() => router.push('/tips')} />
+        <InfoRow
+          icon={isDemoMode ? 'flask-outline' : 'cloud-done-outline'}
+          label={isDemoMode ? 'Sample data on this device' : 'Connected to Supabase'}
+          last
+        />
       </Card>
       <View style={{ marginTop: Space.lg }}>
         <Button title="Sign Out" variant="danger" icon="log-out-outline" onPress={confirmSignOut} />

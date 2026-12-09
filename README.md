@@ -1,6 +1,16 @@
 # RangeGo - Driving Range Bay Booking Platform
 
+[![CI](https://github.com/izzhazriq/rangego/actions/workflows/ci.yml/badge.svg)](https://github.com/izzhazriq/rangego/actions/workflows/ci.yml)
+
 A premium Apple-inspired mobile application for booking driving range bays in Malaysia, built with React Native, Expo, and Supabase.
+
+<p align="center">
+  <img src="docs/screenshots/explore.png" width="19%" alt="Explore screen with featured ranges" />
+  <img src="docs/screenshots/range.png" width="19%" alt="Range page with photo, rating, hours and price" />
+  <img src="docs/screenshots/book.png" width="19%" alt="Booking flow with numbered steps" />
+  <img src="docs/screenshots/pass.png" width="19%" alt="Booking pass with QR code" />
+  <img src="docs/screenshots/tips.png" width="19%" alt="Tips and tricks with diagrams" />
+</p>
 
 ## 🎯 Features
 
@@ -152,7 +162,19 @@ update public.profiles set role = 'admin' where email = 'you@example.com';
 
 ### Useful scripts
 - `npm run typecheck`: TypeScript check
+- `npm test`: unit tests (Jest)
 - `npm run export:web`: build the web version into `dist/`
+
+### Tests
+- `__tests__/pricing.test.ts`: pricing, peak hours, opening hours, slot overlaps, and that every range's rates follow the pricing formula
+- `__tests__/data.test.ts`: every range has a photo and bays, the Supabase seed matches the demo data, and every tip has steps and videos
+- `supabase/tests/checks.sql`: loads the schema into Postgres and checks the database rules (server-side price, opening hours, no double booking)
+
+CI runs all of these on every pull request. To run the database checks locally against an empty Postgres database:
+
+```bash
+psql -v ON_ERROR_STOP=1 -f supabase/tests/auth_stub.sql -f supabase/schema.sql -f supabase/tests/checks.sql
+```
 
 ## 📱 Sample Data
 
